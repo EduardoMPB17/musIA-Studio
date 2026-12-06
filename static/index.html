@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>musIA-Studio — Generador Local de Videos Lofi &amp; Ambient</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            surface: {
+              950: '#0a0a0f',
+              900: '#11121a',
+              800: '#181a25',
+              700: '#242736',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background: radial-gradient(circle at 18% 12%, rgba(139, 92, 246, 0.12), transparent 42%),
+                  radial-gradient(circle at 82% 18%, rgba(20, 184, 166, 0.09), transparent 38%),
+                  #0a0a0f;
+    }
+    .panel {
+      background: rgba(17, 18, 26, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    @keyframes eqPulse {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bar {
+      animation: eqPulse 1.1s ease-in-out infinite;
+      transform-origin: bottom;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-100 antialiased selection:bg-violet-500/30">
+  <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+    <!-- Header -->
+    <header class="mb-8 flex flex-col gap-4 border-b border-white/5 pb-6 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-3.5">
+        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-teal-400 shadow-lg shadow-violet-500/15">
+          <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-2xl font-semibold tracking-tight text-white">musIA-Studio</h1>
+          <p class="text-xs text-slate-400">Estudio local lofi &amp; ambient · FFmpeg + Gemini SEO</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span id="badge-ffmpeg" class="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-surface-900 px-3 py-1.5 text-slate-300">
+          <span class="h-2 w-2 rounded-full bg-slate-500"></span> FFmpeg
+        </span>
+        <span id="badge-gemini" class="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-surface-900 px-3 py-1.5 text-slate-300">
+          <span class="h-2 w-2 rounded-full bg-slate-500"></span> Gemini API
+        </span>
+      </div>
+    </header>
+
+    <!-- Error Banner -->
+    <div id="error-banner" class="mb-6 hidden rounded-2xl border border-rose-500/35 bg-rose-950/40 p-4 text-sm text-rose-200">
+      <p class="font-medium text-rose-100">No se pudo completar el render</p>
+      <p id="error-message" class="mt-1 text-xs text-rose-200/90"></p>
+    </div>
+
+    <!-- Main Form -->
+    <main id="studio-form-section">
+      <form id="render-form" class="space-y-6">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <!-- Audio Tracks -->
+          <section class="panel rounded-2xl p-6">
+            <div class="mb-4 flex items-center justify-between">
+              <div>
+                <h2 class="text-base font-semibold text-white">1. Pistas musicales</h2>
+                <p class="text-xs text-slate-400">Múltiples archivos .mp3 o .wav (loudnorm + crossfade 3s)</p>
+              </div>
+              <span id="audio-count-pill" class="rounded-full bg-violet-500/15 px-2.5 py-1 text-xs font-medium text-violet-300">
+                0 pistas
+              </span>
+            </div>
+
+            <label
+              id="audio-dropzone"
+              for="audio-input"
+              class="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-surface-950/70 px-4 py-6 text-center transition hover:border-violet-400/70 hover:bg-surface-800/70"
+            >
+              <svg class="mb-2 h-8 w-8 text-violet-400" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+              <span class="text-sm font-medium text-slate-200">Arrastra o selecciona tus pistas</span>
+              <span class="mt-0.5 text-xs text-slate-500">.mp3 o .wav</span>
+              <input id="audio-input" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" multiple class="hidden" />
+            </label>
+
+            <div id="audio-list" class="mt-4 max-h-56 space-y-2 overflow-y-auto pr-1"></div>
+          </section>
+
+          <!-- Video Loop -->
+          <section class="panel rounded-2xl p-6">
+            <div class="mb-4 flex items-center justify-between">
+              <div>
+                <h2 class="text-base font-semibold text-white">2. Video en bucle</h2>
+                <p class="text-xs text-slate-400">1 archivo .mp4 (-stream_loop -1 y -c:v copy)</p>
+              </div>
+              <span class="rounded-full bg-teal-500/15 px-2.5 py-1 text-xs font-medium text-teal-300">
+                Sin recodificar
+              </span>
+            </div>
+
+            <label
+              id="video-dropzone"
+              for="video-input"
+              class="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-surface-950/70 px-4 py-6 text-center transition hover:border-teal-400/70 hover:bg-surface-800/70"
+            >
+              <svg class="mb-2 h-8 w-8 text-teal-400" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span class="text-sm font-medium text-slate-200">Selecciona 1 video corto en bucle</span>
+              <span class="mt-0.5 text-xs text-slate-500">Formato .mp4</span>
+              <input id="video-input" type="file" accept=".mp4,video/mp4" class="hidden" />
+            </label>
+
+            <div id="video-preview-box" class="mt-4 hidden overflow-hidden rounded-xl border border-white/10 bg-black/50">
+              <video id="video-preview" class="aspect-video w-full object-cover" muted loop autoplay playsinline></video>
+              <div class="flex items-center justify-between px-3 py-2 text-xs text-slate-300">
+                <span id="video-file-label" class="truncate font-medium"></span>
+                <button type="button" id="remove-video-btn" class="ml-3 text-rose-400 hover:text-rose-300">Quitar</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Optional Ambient Layer -->
+        <section class="panel rounded-2xl p-6">
+          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 class="text-base font-semibold text-white">3. Sonido ambiental extra <span class="text-xs font-normal text-slate-400">(Opcional)</span></h2>
+              <p class="text-xs text-slate-400">Capa continua en bucle de lluvia, chimenea, vinilo o bosque mezclada sobre la música</p>
+            </div>
+          </div>
+
+          <div class="mt-4 grid grid-cols-1 gap-5 md:grid-cols-2 md:items-center">
+            <div class="flex items-center gap-3">
+              <label
+                for="ambient-input"
+                class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700 bg-surface-950 px-4 py-2.5 text-xs font-medium text-slate-200 transition hover:border-violet-400"
+              >
+                <svg class="h-4 w-4 text-violet-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+                </svg>
+                Subir ambiente (.mp3 / .wav)
+                <input id="ambient-input" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" class="hidden" />
+              </label>
+              <div id="ambient-file-info" class="hidden min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-white/10 bg-surface-950/70 px-3 py-2 text-xs">
+                <span id="ambient-file-label" class="truncate text-slate-200"></span>
+                <button type="button" id="remove-ambient-btn" class="shrink-0 text-rose-400 hover:text-rose-300">Quitar</button>
+              </div>
+              <span id="ambient-empty-label" class="text-xs text-slate-500">Sin sonido ambiental</span>
+            </div>
+
+            <div>
+              <div class="mb-1.5 flex items-center justify-between text-xs">
+                <label for="ambient-volume" class="font-medium text-slate-300">Volumen ambiental</label>
+                <span id="ambient-volume-value" class="rounded bg-violet-500/15 px-2 py-0.5 font-mono text-violet-300">15%</span>
+              </div>
+              <input
+                id="ambient-volume"
+                name="ambient_volume"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value="15"
+                class="h-2 w-full cursor-pointer appearance-none rounded-lg bg-surface-700 accent-violet-500"
+              />
+            </div>
+          </div>
+        </section>
+
+        <!-- Theme, Duration & Render -->
+        <section class="panel rounded-2xl p-6">
+          <h2 class="mb-4 text-base font-semibold text-white">4. Temática, duración y SEO</h2>
+
+          <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+            <div class="md:col-span-2">
+              <label for="theme-input" class="mb-1.5 block text-xs font-medium text-slate-300">
+                Temática del video (Gemini API)
+              </label>
+              <input
+                id="theme-input"
+                name="theme"
+                type="text"
+                required
+                placeholder="Lofi nocturno con lluvia para estudiar"
+                class="w-full rounded-xl border border-slate-700 bg-surface-950 px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20"
+              />
+            </div>
+
+            <div>
+              <label for="duration-input" class="mb-1.5 block text-xs font-medium text-slate-300">
+                Duración objetivo (minutos)
+              </label>
+              <input
+                id="duration-input"
+                name="duration_minutes"
+                type="number"
+                min="1"
+                max="360"
+                value="45"
+                required
+                class="w-full rounded-xl border border-slate-700 bg-surface-950 px-4 py-3 text-sm text-white outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+              />
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                <button type="button" data-duration="15" class="duration-preset rounded-lg border border-slate-700 bg-surface-950 px-2.5 py-1 text-xs text-slate-300 hover:border-violet-400">15m</button>
+                <button type="button" data-duration="30" class="duration-preset rounded-lg border border-slate-700 bg-surface-950 px-2.5 py-1 text-xs text-slate-300 hover:border-violet-400">30m</button>
+                <button type="button" data-duration="45" class="duration-preset rounded-lg border border-violet-500/60 bg-violet-500/20 px-2.5 py-1 text-xs font-semibold text-violet-200">45m</button>
+                <button type="button" data-duration="60" class="duration-preset rounded-lg border border-slate-700 bg-surface-950 px-2.5 py-1 text-xs text-slate-300 hover:border-violet-400">60m</button>
+                <button type="button" data-duration="120" class="duration-preset rounded-lg border border-slate-700 bg-surface-950 px-2.5 py-1 text-xs text-slate-300 hover:border-violet-400">120m</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-6 flex flex-col items-center justify-between gap-4 border-t border-white/5 pt-5 sm:flex-row">
+            <p class="text-xs text-slate-400">
+              Renderizado local en <code class="rounded bg-white/5 px-1.5 py-0.5 text-slate-300">renders/</code> · Crossfade 3s · <code class="rounded bg-white/5 px-1.5 py-0.5 text-slate-300">-c:v copy</code>
+            </p>
+            <button
+              id="submit-btn"
+              type="submit"
+              class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-teal-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            >
+              Generar video_final.mp4
+            </button>
+          </div>
+        </section>
+      </form>
+    </main>
+
+    <!-- Progress -->
+    <section id="progress-section" class="panel hidden rounded-2xl p-8 text-center">
+      <div class="mx-auto mb-5 flex h-14 items-end justify-center gap-1.5">
+        <span class="eq-bar h-7 w-1.5 rounded-full bg-violet-400" style="animation-delay: 0s;"></span>
+        <span class="eq-bar h-11 w-1.5 rounded-full bg-teal-400" style="animation-delay: 0.2s;"></span>
+        <span class="eq-bar h-9 w-1.5 rounded-full bg-violet-300" style="animation-delay: 0.4s;"></span>
+        <span class="eq-bar h-12 w-1.5 rounded-full bg-teal-300" style="animation-delay: 0.15s;"></span>
+        <span class="eq-bar h-8 w-1.5 rounded-full bg-violet-400" style="animation-delay: 0.35s;"></span>
+      </div>
+      <h2 id="progress-title" class="text-lg font-semibold text-white">Procesando archivos...</h2>
+      <p id="progress-subtitle" class="mt-1 text-xs text-slate-400">FFmpeg y Gemini están preparando tu video y metadata.</p>
+
+      <div class="mx-auto mt-6 max-w-md">
+        <div class="h-2 w-full overflow-hidden rounded-full bg-surface-950">
+          <div id="progress-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-violet-500 to-teal-400 transition-all duration-300"></div>
+        </div>
+        <div class="mt-2 flex justify-between text-xs text-slate-400">
+          <span id="progress-percent">0%</span>
+          <span id="progress-timer">00:00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Result -->
+    <section id="result-section" class="hidden space-y-6">
+      <div id="seo-warning-banner" class="hidden rounded-2xl border border-amber-500/35 bg-amber-950/35 p-4 text-xs text-amber-200"></div>
+
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
+        <div class="panel rounded-2xl p-6 lg:col-span-2">
+          <div class="mb-4 flex items-center justify-between">
+            <h2 class="text-base font-semibold text-white">Resultado</h2>
+            <span id="result-meta-badge" class="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-medium text-emerald-300"></span>
+          </div>
+
+          <div class="overflow-hidden rounded-xl border border-white/10 bg-black">
+            <video id="result-video" controls class="aspect-video w-full"></video>
+          </div>
+
+          <a
+            id="download-btn"
+            href="#"
+            download="video_final.mp4"
+            class="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:brightness-110"
+          >
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Descargar video_final.mp4
+          </a>
+
+          <button
+            id="new-render-btn"
+            type="button"
+            class="mt-3 w-full rounded-xl border border-slate-700 bg-surface-950 px-4 py-2.5 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white"
+          >
+            Crear otro video
+          </button>
+        </div>
+
+        <div class="panel space-y-5 rounded-2xl p-6 lg:col-span-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-semibold text-white">SEO listo para YouTube</h2>
+              <p class="text-xs text-slate-400">Título, descripción con timestamps exactos y tags</p>
+            </div>
+            <span id="seo-source-badge" class="rounded-full bg-violet-500/15 px-2.5 py-1 text-xs font-medium text-violet-300">
+              Gemini AI
+            </span>
+          </div>
+
+          <div>
+            <div class="mb-1.5 flex items-center justify-between">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Título SEO</label>
+              <button type="button" id="copy-title-btn" class="text-xs font-medium text-violet-400 hover:text-violet-300">Copiar título</button>
+            </div>
+            <input
+              id="result-title"
+              type="text"
+              readonly
+              class="w-full rounded-xl border border-slate-700 bg-surface-950 px-4 py-2.5 text-sm font-medium text-white outline-none"
+            />
+          </div>
+
+          <div>
+            <div class="mb-1.5 flex items-center justify-between">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Descripción + Timestamps</label>
+              <button
+                type="button"
+                id="copy-desc-btn"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-violet-500"
+              >
+                Copiar descripción
+              </button>
+            </div>
+            <textarea
+              id="result-description"
+              rows="10"
+              readonly
+              class="w-full rounded-xl border border-slate-700 bg-surface-950 p-4 font-mono text-xs leading-relaxed text-slate-200 outline-none"
+            ></textarea>
+          </div>
+
+          <div>
+            <div class="mb-2 flex items-center justify-between">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tags</label>
+              <button type="button" id="copy-tags-btn" class="text-xs font-medium text-teal-400 hover:text-teal-300">Copiar tags</button>
+            </div>
+            <div id="result-tags" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

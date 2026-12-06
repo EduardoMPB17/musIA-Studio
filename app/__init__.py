@@ -1,0 +1,1 @@
+"""musIA-Studio application package."""
